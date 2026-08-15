@@ -41,8 +41,8 @@ PLUGINDIRS=$(filter-out ../plugins/example%/$(PLATFORM_CC)/,$(wildcard ../plugin
 MHA_PLUGINDIRS=$(subst $(space),;,$(PLUGINDIRS))
 
 # Get plugin names
-PLUGIN_NAMES:=$(subst $(space),"\n",$(filter-out io,$(foreach plg,$(PLUGINDIRS),$(word 3,$(subst /,$(space),$(plg))))))
-IO_NAMES:=$(subst $(space),"\n",$(filter-out MHAIOAsterisk,$(patsubst ../plugins/io/$(PLATFORM_CC)/%$(DYNAMIC_LIB_EXT),%,$(wildcard ../plugins/io/$(PLATFORM_CC)/MHAIO*$(DYNAMIC_LIB_EXT)))))
+PLUGIN_NAMES:=$(filter-out io,$(foreach plg,$(PLUGINDIRS),$(word 3,$(subst /,$(space),$(plg)))))
+IO_NAMES:=$(filter-out MHAIOAsterisk,$(patsubst ../plugins/io/$(PLATFORM_CC)/%$(DYNAMIC_LIB_EXT),%,$(wildcard ../plugins/io/$(PLATFORM_CC)/MHAIO*$(DYNAMIC_LIB_EXT))))
 libext:
 	@echo $(DYNAMIC_LIB_EXT)
 io_names:
@@ -106,7 +106,7 @@ plugins: $(MHADISTS:=_plugins.pdf)
 %_plugin.list:
 	# Sort in the C locale so the plugin ordering - and therefore the
 	# generated plugins manual - does not depend on the build's locale.
-	echo $(PLUGIN_NAMES)"\n"$(IO_NAMES) | LC_ALL=C sort > $@
+	printf '%s\n' $(PLUGIN_NAMES) $(IO_NAMES) | LC_ALL=C sort > $@
 
 %_plugin_section.tex: %_plugin.list
 	MHA_PARSER_PRECISION=5 LD_LIBRARY_PATH="$(LD_LIBRARY_PATH):$(MATLAB_LIBS)" MHA_LIBRARY_PATH="$(MHA_PLUGINDIRS)" ../frameworks/$(BUILD_DIR)/generatemhaplugindoc -o $@ -c subsection -p subsubsection `cat $<` 
