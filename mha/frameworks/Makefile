@@ -67,6 +67,8 @@ LDFLAGS += -L../libmha/$(BUILD_DIR)
 
 ifeq "linux" "$(PLATFORM)"
 LDLIBS += -ldl -lpthread
+else ifeq "QNX" "$(PLATFORM)"
+# dlopen and pthreads are in libc on QNX; -lsocket comes from config.mk.
 else
 ifeq "Darwin" "$(PLATFORM)"
 LDLIBS += -ldl -lpthread

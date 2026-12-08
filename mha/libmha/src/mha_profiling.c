@@ -20,7 +20,7 @@ void mha_tic(mha_tictoc_t* t)
 {
     memset(t,0,sizeof(mha_tictoc_t));
 #ifndef _WIN32
-    gettimeofday(&(t->tv1),&(t->tz));
+    gettimeofday(&(t->tv1),NULL);
 #else
       
 #endif
@@ -38,7 +38,7 @@ void mha_platform_tic(mha_platform_tictoc_t * t) {
 float mha_toc(mha_tictoc_t* t)
 {
 #ifndef _WIN32
-    gettimeofday(&(t->tv2),&(t->tz));
+    gettimeofday(&(t->tv2),NULL);
     t->tv2.tv_sec -= t->tv1.tv_sec;
     if( t->tv2.tv_usec >= t->tv1.tv_usec )
         t->tv2.tv_usec -= t->tv1.tv_usec;

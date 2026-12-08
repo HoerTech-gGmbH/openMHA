@@ -17,7 +17,12 @@
 include ../../../config.mk
 include ../../../magic.mk
 
-PLUGINS = MHAIODummy MHAIOFile MHAIOParser MHAIOPortAudio MHAIOTCP MHAIOAsterisk
+PLUGINS = MHAIODummy MHAIOFile MHAIOParser MHAIOTCP MHAIOAsterisk
+
+# PortAudio is not available on QNX; QNX audio uses io-snd instead.
+ifneq "$(PLATFORM)" "QNX"
+PLUGINS += MHAIOPortAudio
+endif
 
 ifeq "$(WITH_JACK)" "yes"
 PLUGINS += MHAIOJack MHAIOJackdb
