@@ -170,7 +170,7 @@ done
             for lib in JACK LSL OSC EIGEN TORCH; do
                 eval "test -z \"\$WITH_$lib\"" && eval "WITH_$lib=no"
             done
-            WITH_ALSA=${WITH_ALSA:-no}
+            WITH_ALSA=${WITH_ALSA:-yes}  # QNX 8 ships an ALSA-compatible libasound (io-snd)
             ;;
         *Linux*)
             PLATFORM=linux
