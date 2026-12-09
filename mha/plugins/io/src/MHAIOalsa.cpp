@@ -36,7 +36,7 @@ static_assert(false, "Can not check for byte order")
 
 class alsa_base_t {
 public:
-    alsa_base_t():pcm(nullptr){};
+    alsa_base_t():pcm(nullptr),partial_transfers(0){};
     virtual ~alsa_base_t()=default;
     /** start puts alsa device in usable state */
     virtual void start()=0;
@@ -56,6 +56,9 @@ public:
     /** The underlying alsa handle to this sound card. */
     snd_pcm_t* pcm;
 
+    /** Number of read or write calls that transferred fewer frames than
+     * requested and were completed with a further call. */
+    unsigned long partial_transfers;
 };
 
 /** Parser variables corresponding to one alsa device.  ALSA separates
@@ -138,13 +141,23 @@ bool alsa_t<T>::read(mha_wave_t** s)
     snd_pcm_sframes_t cnt;
     *s = &wave;
     clear(wave);
-    cnt = snd_pcm_readi(pcm,buffer,fragsize);
-    if (cnt == -EPIPE or (cnt > 0 and cnt < static_cast<int>(fragsize))){
-        return false;
+    // A short read is not an overrun: ALSA may return fewer frames than
+    // requested (e.g. QNX io-snd delivers its own period size). Keep
+    // reading until the fragment is complete; only -EPIPE is an overrun.
+    snd_pcm_uframes_t done = 0;
+    while (done < fragsize) {
+        cnt = snd_pcm_readi(pcm, buffer + channels * done, fragsize - done);
+        if (cnt == -EPIPE)
+            return false;
+        if (cnt == -EAGAIN or cnt == -EINTR or cnt == 0)
+            continue;
+        if( cnt < 0 )
+            throw MHA_Error(__FILE__,__LINE__,
+                            "Read failed: %s",snd_strerror(cnt));
+        if (done + cnt < fragsize)
+            ++partial_transfers;
+        done += cnt;
     }
-    if( cnt < 0 )
-        throw MHA_Error(__FILE__,__LINE__,
-                        "Read failed: %s",snd_strerror(cnt));
     for(k=0;k<fragsize;k++)
         for(ch=0;ch<channels;ch++)
             wave(k,ch) = gain * buffer[channels*k+ch];
@@ -165,13 +178,22 @@ bool alsa_t<T>::write(mha_wave_t* s)
         for(k=0;k<fragsize;k++)
             for(ch=0;ch<channels;ch++)
                 buffer[channels*k+ch] = 0;
-    cnt = snd_pcm_writei(pcm,buffer,fragsize);
-    if (cnt == -EPIPE or (cnt > 0 and cnt < (int)fragsize) ) {
-        return false;
+    // A short write is not an underrun: write the rest of the fragment.
+    // Only -EPIPE is an underrun.
+    snd_pcm_uframes_t done = 0;
+    while (done < fragsize) {
+        cnt = snd_pcm_writei(pcm, buffer + channels * done, fragsize - done);
+        if (cnt == -EPIPE)
+            return false;
+        if (cnt == -EAGAIN or cnt == -EINTR or cnt == 0)
+            continue;
+        if (cnt < 0)
+            throw MHA_Error(__FILE__,__LINE__,
+                            "Write failed: %s",snd_strerror(cnt));
+        if (done + cnt < fragsize)
+            ++partial_transfers;
+        done += cnt;
     }
-    if (cnt < 0)
-        throw MHA_Error(__FILE__,__LINE__,
-                        "Write failed: %s",snd_strerror(cnt));
     return true;
 }
 template <typename T>
@@ -347,6 +369,12 @@ private:
     MHAParser::int_t priority;
     MHAParser::kw_t format;
     MHAParser::int_mon_t alsa_start_counter;
+    /** Restarts caused by a failed capture read (overrun). */
+    MHAParser::int_mon_t in_xruns;
+    /** Restarts caused by a failed playback write (underrun). */
+    MHAParser::int_mon_t out_xruns;
+    /** Read and write calls completed with a further call (not dropouts). */
+    MHAParser::int_mon_t partial_transfers;
     MHAEvents::patchbay_t<io_alsa_t> patchbay;
 };
 
@@ -375,14 +403,18 @@ void io_alsa_t::process()
                 devices_running = true;
             }
             if (!dev_in->read(&s)) {
+                in_xruns.data++;
                 devices_running = false;
                 continue;
             }
             if( b_process ){
                 proc_event(proc_handle,s,&s);
                 if (!dev_out->write(s)){
+                    out_xruns.data++;
                     devices_running = false;
                 }
+                partial_transfers.data =
+                    dev_in->partial_transfers + dev_out->partial_transfers;
             }
         }
         if( stop_event ){
@@ -395,8 +427,17 @@ void io_alsa_t::process()
             stop_event(stop_handle,0,1);
         std::cerr << Getmsg(e) << std::endl;
     }
-    dev_in->stop();
-    dev_out->stop();
+    // This runs on the processing thread: an exception escaping here
+    // calls std::terminate. After a device error, snd_pcm_drop can fail
+    // too (seen on QNX io-snd after "Read failed: Input/output error").
+    for (alsa_base_t* dev : {dev_in, dev_out}) {
+        try {
+            dev->stop();
+        }
+        catch (MHA_Error& e) {
+            std::cerr << Getmsg(e) << std::endl;
+        }
+    }
 }
 
 void io_alsa_t::start()
@@ -489,7 +530,11 @@ io_alsa_t::io_alsa_t(unsigned int ifragsize,
     priority("Set SCHED_FIFO priority of processing thread\n"
              "or -1 for no realtime scheduling","-1","[-1,99]"),
     format("PCM sample format","S32_LE","[S32_LE S16_LE]"),
-    alsa_start_counter("alsa is started on startup and for every dropout.")
+    alsa_start_counter("alsa is started on startup and for every dropout."),
+    in_xruns("dropouts caused by a failed capture read (overrun)"),
+    out_xruns("dropouts caused by a failed playback write (underrun)"),
+    partial_transfers("reads and writes that returned fewer frames than\n"
+                      "requested and were completed (not dropouts)")
 {
     insert_item("in",&p_in);
     insert_item("out",&p_out);
@@ -497,7 +542,13 @@ io_alsa_t::io_alsa_t(unsigned int ifragsize,
     insert_item("format",&format);
     insert_item("link",&pcmlink);
     insert_member(alsa_start_counter);
+    insert_member(in_xruns);
+    insert_member(out_xruns);
+    insert_member(partial_transfers);
     alsa_start_counter.data = 0;
+    in_xruns.data = 0;
+    out_xruns.data = 0;
+    partial_transfers.data = 0;
 }
 
 alsa_dev_par_parser_t::alsa_dev_par_parser_t(snd_pcm_stream_t _stream_dir)
