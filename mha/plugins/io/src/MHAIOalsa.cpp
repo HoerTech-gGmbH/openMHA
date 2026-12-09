@@ -22,6 +22,7 @@
 #include <math.h>
 #include <unistd.h>
 #include <alsa/asoundlib.h>
+#include <time.h>
 #include <limits>
 
 #define DBG(x) fprintf(stderr,"%s:%d\n",__FILE__,__LINE__)
@@ -36,7 +37,7 @@ static_assert(false, "Can not check for byte order")
 
 class alsa_base_t {
 public:
-    alsa_base_t():pcm(nullptr),partial_transfers(0){};
+    alsa_base_t():pcm(nullptr),partial_transfers(0),device_errors(0){};
     virtual ~alsa_base_t()=default;
     /** start puts alsa device in usable state */
     virtual void start()=0;
@@ -59,6 +60,48 @@ public:
     /** Number of read or write calls that transferred fewer frames than
      * requested and were completed with a further call. */
     unsigned long partial_transfers;
+    /** Number of transfers that failed with a device error (EIO, EBADFD,
+     * ESTRPIPE) and were answered with a device restart. */
+    unsigned long device_errors;
+protected:
+    /** A device error is answered like an xrun, after a 10 ms pause so a
+     * SCHED_FIFO caller cannot spin if the device keeps failing. */
+    bool recoverable(long err) {
+        if (err != -EIO and err != -EBADFD and err != -ESTRPIPE)
+            return false;
+        ++device_errors;
+        struct timespec pause = {0, 10000000};
+        nanosleep(&pause, nullptr);
+        return true;
+    }
+    /** Longest time one fragment may wait for the device before the
+     * wait is answered like an xrun. */
+    static constexpr long wait_limit_ms = 1000;
+    /** A transfer moved no frames: wait until the device is ready. The
+     * PCM is non-blocking, so this is where the audio thread waits, and
+     * the wait is bounded: a device that makes no progress within
+     * wait_limit_ms gives false (restart) instead of a hung thread.
+     * idle_ms adds up the waits of one fragment. A wait that returns at
+     * once is followed by a 1 ms pause so a SCHED_FIFO caller cannot
+     * spin when readiness is reported but no frames move. */
+    bool wait_ready(long& idle_ms) {
+        if (idle_ms >= wait_limit_ms)
+            return false;
+        struct timespec t0, t1;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        if (snd_pcm_wait(pcm, int(wait_limit_ms - idle_ms)) <= 0)
+            return false;
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        long ms = (t1.tv_sec - t0.tv_sec) * 1000 +
+            (t1.tv_nsec - t0.tv_nsec) / 1000000;
+        if (ms < 1) {
+            struct timespec pause = {0, 1000000};
+            nanosleep(&pause, nullptr);
+            ms = 1;
+        }
+        idle_ms += ms;
+        return true;
+    }
 };
 
 /** Parser variables corresponding to one alsa device.  ALSA separates
@@ -145,21 +188,20 @@ bool alsa_t<T>::read(mha_wave_t** s)
     // requested (e.g. QNX io-snd delivers its own period size). Keep
     // reading until the fragment is complete; only -EPIPE is an overrun.
     snd_pcm_uframes_t done = 0;
+    long idle_ms = 0;
     while (done < fragsize) {
         cnt = snd_pcm_readi(pcm, buffer + channels * done, fragsize - done);
         if (cnt == -EPIPE)
             return false;
         if (cnt == -EAGAIN or cnt == 0) {
-            // Nothing transferred: wait for the device instead of
-            // retrying at once. This thread may run SCHED_FIFO, so a
-            // tight retry loop would starve every lower priority.
-            // No progress within 1 s counts as a dropout.
-            if (snd_pcm_wait(pcm, 1000) <= 0)
+            if (!wait_ready(idle_ms))
                 return false;
             continue;
         }
         if (cnt == -EINTR)
             continue;
+        if (cnt < 0 and recoverable(cnt))
+            return false;
         if( cnt < 0 )
             throw MHA_Error(__FILE__,__LINE__,
                             "Read failed: %s",snd_strerror(cnt));
@@ -190,21 +232,20 @@ bool alsa_t<T>::write(mha_wave_t* s)
     // A short write is not an underrun: write the rest of the fragment.
     // Only -EPIPE is an underrun.
     snd_pcm_uframes_t done = 0;
+    long idle_ms = 0;
     while (done < fragsize) {
         cnt = snd_pcm_writei(pcm, buffer + channels * done, fragsize - done);
         if (cnt == -EPIPE)
             return false;
         if (cnt == -EAGAIN or cnt == 0) {
-            // Nothing transferred: wait for the device instead of
-            // retrying at once. This thread may run SCHED_FIFO, so a
-            // tight retry loop would starve every lower priority.
-            // No progress within 1 s counts as a dropout.
-            if (snd_pcm_wait(pcm, 1000) <= 0)
+            if (!wait_ready(idle_ms))
                 return false;
             continue;
         }
         if (cnt == -EINTR)
             continue;
+        if (cnt < 0 and recoverable(cnt))
+            return false;
         if (cnt < 0)
             throw MHA_Error(__FILE__,__LINE__,
                             "Write failed: %s",snd_strerror(cnt));
@@ -311,6 +352,13 @@ alsa_t<T>::alsa_t(const alsa_dev_par_parser_t& par,
                 throw MHA_Error(__FILE__,__LINE__,
                                 "Unable to set hw params for %s: %s\n",
                                 par.device.data.c_str(), snd_strerror(err));
+            // Non-blocking transfers: read() and write() wait through
+            // wait_ready(), which bounds the wait, so a device that stops
+            // answering cannot hang the audio thread.
+            if( (err = snd_pcm_nonblock(pcm, 1)) < 0 )
+                throw MHA_Error(__FILE__,__LINE__,
+                                "Unable to set %s non-blocking: %s",
+                                par.device.data.c_str(), snd_strerror(err));
             snd_pcm_hw_params_free( params );
         }
         catch(...){
@@ -393,6 +441,12 @@ private:
     MHAParser::int_mon_t out_xruns;
     /** Read and write calls completed with a further call (not dropouts). */
     MHAParser::int_mon_t partial_transfers;
+    /** Blocks read, processed and written since start. With the block
+     * rate this gives the audio lost to dropouts, which
+     * alsa_start_counter (one count per restart) does not. */
+    MHAParser::int_mon_t processed_blocks;
+    /** Restarts caused by device errors (see alsa_base_t::device_errors). */
+    MHAParser::int_mon_t device_errors;
     MHAEvents::patchbay_t<io_alsa_t> patchbay;
 };
 
@@ -417,7 +471,12 @@ void io_alsa_t::process()
                 snd_pcm_prepare(dev_out->pcm);
                 for (int i = 0; i < p_out.nperiods.data; ++i)
                     dev_out->write(0);
+                // Start capture explicitly: with non-blocking transfers,
+                // do not rely on the first read to start the stream.
+                snd_pcm_start(dev_in->pcm);
                 alsa_start_counter.data++;
+                device_errors.data =
+                    dev_in->device_errors + dev_out->device_errors;
                 devices_running = true;
             }
             if (!dev_in->read(&s)) {
@@ -433,6 +492,7 @@ void io_alsa_t::process()
                 }
                 partial_transfers.data =
                     dev_in->partial_transfers + dev_out->partial_transfers;
+                processed_blocks.data++;
             }
         }
         if( stop_event ){
@@ -552,7 +612,10 @@ io_alsa_t::io_alsa_t(unsigned int ifragsize,
     in_xruns("dropouts caused by a failed capture read (overrun)"),
     out_xruns("dropouts caused by a failed playback write (underrun)"),
     partial_transfers("reads and writes that returned fewer frames than\n"
-                      "requested and were completed (not dropouts)")
+                      "requested and were completed (not dropouts)"),
+    processed_blocks("blocks processed since start (compare with elapsed\n"
+                     "time times srate / fragsize to find lost audio)"),
+    device_errors("restarts caused by a device error (EIO, EBADFD, ESTRPIPE)")
 {
     insert_item("in",&p_in);
     insert_item("out",&p_out);
@@ -563,10 +626,14 @@ io_alsa_t::io_alsa_t(unsigned int ifragsize,
     insert_member(in_xruns);
     insert_member(out_xruns);
     insert_member(partial_transfers);
+    insert_member(processed_blocks);
+    insert_member(device_errors);
     alsa_start_counter.data = 0;
     in_xruns.data = 0;
     out_xruns.data = 0;
     partial_transfers.data = 0;
+    processed_blocks.data = 0;
+    device_errors.data = 0;
 }
 
 alsa_dev_par_parser_t::alsa_dev_par_parser_t(snd_pcm_stream_t _stream_dir)
