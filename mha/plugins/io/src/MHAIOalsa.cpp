@@ -149,7 +149,16 @@ bool alsa_t<T>::read(mha_wave_t** s)
         cnt = snd_pcm_readi(pcm, buffer + channels * done, fragsize - done);
         if (cnt == -EPIPE)
             return false;
-        if (cnt == -EAGAIN or cnt == -EINTR or cnt == 0)
+        if (cnt == -EAGAIN or cnt == 0) {
+            // Nothing transferred: wait for the device instead of
+            // retrying at once. This thread may run SCHED_FIFO, so a
+            // tight retry loop would starve every lower priority.
+            // No progress within 1 s counts as a dropout.
+            if (snd_pcm_wait(pcm, 1000) <= 0)
+                return false;
+            continue;
+        }
+        if (cnt == -EINTR)
             continue;
         if( cnt < 0 )
             throw MHA_Error(__FILE__,__LINE__,
@@ -185,7 +194,16 @@ bool alsa_t<T>::write(mha_wave_t* s)
         cnt = snd_pcm_writei(pcm, buffer + channels * done, fragsize - done);
         if (cnt == -EPIPE)
             return false;
-        if (cnt == -EAGAIN or cnt == -EINTR or cnt == 0)
+        if (cnt == -EAGAIN or cnt == 0) {
+            // Nothing transferred: wait for the device instead of
+            // retrying at once. This thread may run SCHED_FIFO, so a
+            // tight retry loop would starve every lower priority.
+            // No progress within 1 s counts as a dropout.
+            if (snd_pcm_wait(pcm, 1000) <= 0)
+                return false;
+            continue;
+        }
+        if (cnt == -EINTR)
             continue;
         if (cnt < 0)
             throw MHA_Error(__FILE__,__LINE__,
