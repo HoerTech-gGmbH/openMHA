@@ -59,6 +59,10 @@ for arg in "$@"; do
         --arch=*)
             ARCH=`echo $arg | sed 's/--arch=//'`
             ;;
+        --platform=*)
+            # Cross-compile for another operating system. Supported: QNX
+            TARGET_PLATFORM=`echo $arg | sed 's/--platform=//'`
+            ;;
         --with-lsl)
             WITH_LSL=yes
             ;;
@@ -91,6 +95,8 @@ for arg in "$@"; do
             echo '  --debug=<debugger> : include debug symbols for <debugger>'
             echo '  --nodebug : do not include debug symbols'
             echo '  --arch=<arch>: the target arch'
+            echo '  --platform=QNX: cross-compile for QNX 8 (source qnxsdp-env.sh first;'
+            echo '                  --arch=x86_64 or --arch=aarch64le, default x86_64)'
             echo '  --with-alsa=[yes|no]: override auto detection of ALSA'
             echo '  --with-eigen: override auto detection of Eigen'
             echo '  --with-lsl=[yes|no]: override auto detection of LSL'
@@ -101,6 +107,9 @@ for arg in "$@"; do
     esac
 done
 (
+    if [ "x$TARGET_PLATFORM" = "xQNX" ] && [ "x$ARCH" = "x" ]; then
+        ARCH=x86_64
+    fi
     if [ "x$ARCH" = "x" ]; then
         ARCH=`uname -m`
     fi
@@ -118,7 +127,51 @@ done
     INSTDIR_LIB_OPENMHA=/lib/openmha
 
     # Add operating-system specific settings
-    case `uname -s` in
+    case ${TARGET_PLATFORM:-`uname -s`} in
+        QNX)
+            # Cross-compilation for QNX 8 with the QNX SDP's GCC toolchain.
+            # Requires QNX_HOST and QNX_TARGET from qnxsdp-env.sh.
+            if [ -z "$QNX_HOST" ] || [ -z "$QNX_TARGET" ]; then
+                echo "Error: source qnxsdp-env.sh before configuring for QNX" 1>&2
+                exit 1
+            fi
+            PLATFORM=QNX
+            echo PLATFORM=QNX
+            echo DYNAMIC_LIB_EXT=".so"
+            case $ARCH in
+                x86_64) QNX_TRIPLE=x86_64-pc-nto-qnx8.0.0 ;;
+                aarch64le) QNX_TRIPLE=aarch64-unknown-nto-qnx8.0.0 ;;
+                *) echo "Error: unsupported QNX arch $ARCH" 1>&2; exit 1 ;;
+            esac
+            echo QNX_TRIPLE=$QNX_TRIPLE
+            echo COMPILERPREFIX=$QNX_TRIPLE-
+            echo BUILD_DIR=${ARCH}-QNX-gcc
+            # Sockets live in libsocket on QNX; dlopen is in libc.
+            echo "LDLIBS += -lsocket"
+            # GCC 12 with QNX's libc++ reports false positives for
+            # std::vector copy-assignment at -O3.
+            echo "CXXFLAGS += -Wno-alloc-size-larger-than"
+            # QNX headers hide POSIX functions (setenv, scandir, usleep, ...)
+            # under strict -std=c++17. _XOPEN_SOURCE=700 exposes them without
+            # QNX extensions such as delay(), which clashes with the delay plugin.
+            echo "CXXFLAGS += -D_XOPEN_SOURCE=700"
+            echo "CFLAGS += -D_XOPEN_SOURCE=700"
+            # pthreads are in libc on QNX and there is no libpthread. Several
+            # Makefiles link -lpthread, so provide an empty stub archive.
+            mkdir -p qnx-compat/$ARCH
+            rm -f qnx-compat/$ARCH/libpthread.a
+            $QNX_TRIPLE-ar rc qnx-compat/$ARCH/libpthread.a
+            echo "LDFLAGS += -L$PWD/qnx-compat/$ARCH"
+            # asio detects POSIX via the 'unix' macro, which QNX's GCC does
+            # not define in strict -std=c++17 mode.
+            echo "CXXFLAGS += -DASIO_HAS_UNISTD_H=1"
+            # The host's dependency checks below test the host compiler, so
+            # optional dependencies are off unless explicitly requested.
+            for lib in JACK LSL OSC EIGEN TORCH; do
+                eval "test -z \"\$WITH_$lib\"" && eval "WITH_$lib=no"
+            done
+            WITH_ALSA=${WITH_ALSA:-yes}  # QNX 8 ships an ALSA-compatible libasound (io-snd)
+            ;;
         *Linux*)
             PLATFORM=linux
             echo PLATFORM=linux
@@ -327,7 +380,12 @@ done
     fi
 ) | tee config.mk
 
+CONFIG_RET=${PIPESTATUS[0]}
 RET=0
+# When cross-compiling for QNX, optional libraries are disabled explicitly,
+# so only the configuration subshell's own result counts (an unsupported
+# --arch or a missing qnxsdp-env.sh fails there).
+if [ "x$TARGET_PLATFORM" = "xQNX" ]; then exit $CONFIG_RET; fi
 for lib in EIGEN JACK LSL OSC
 do if grep -q WITH_$lib=yes config.mk
    then true # Library found, all is well

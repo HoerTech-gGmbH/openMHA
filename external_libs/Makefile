@@ -68,7 +68,10 @@ export CXX
 endif
 
 ifeq "$(ARCH)" "armhf"
-CROSS_COMPILE=--build=`./config.guess` --host=arm-linux-gnueabi 
+CROSS_COMPILE=--build=`./config.guess` --host=arm-linux-gnueabi
+endif
+ifeq "$(PLATFORM)" "QNX"
+CROSS_COMPILE=--build=`./config.guess` --host=$(QNX_TRIPLE)
 endif
 
 ifneq "$(USE_SYSTEM_FFTW2)" "yes"

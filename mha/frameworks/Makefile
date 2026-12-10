@@ -67,6 +67,8 @@ LDFLAGS += -L../libmha/$(BUILD_DIR)
 
 ifeq "linux" "$(PLATFORM)"
 LDLIBS += -ldl -lpthread
+else ifeq "QNX" "$(PLATFORM)"
+# dlopen and pthreads are in libc on QNX; -lsocket comes from config.mk.
 else
 ifeq "Darwin" "$(PLATFORM)"
 LDLIBS += -ldl -lpthread
@@ -90,6 +92,10 @@ $(BUILD_DIR)/generatemhaplugindoc: $(BUILD_DIR)/mhafw_lib.o $(BUILD_DIR)/framewo
 $(BUILD_DIR)/mha: $(OBJECTS:%.o=$(BUILD_DIR)/%.o) $(BUILD_DIR)/frameworks_mha_git_commit_hash.o
 
 $(BUILD_DIR)/testalsadevice: LDLIBS += -lasound
+ifeq "$(PLATFORM)" "QNX"
+# QNX's alsa/asound_qnx.h uses shm_handle_t, which <sys/types.h> only declares under _QNX_SOURCE.
+$(BUILD_DIR)/testalsadevice.o: CFLAGS += -D_QNX_SOURCE
+endif
 $(BUILD_DIR)/testalsadevice: $(BUILD_DIR)/testalsadevice.o  $(BUILD_DIR)/frameworks_mha_git_commit_hash.o
 $(BUILD_DIR)/browsemhaplugins: $(BUILD_DIR)/browsemhaplugins.o  $(BUILD_DIR)/frameworks_mha_git_commit_hash.o
 
