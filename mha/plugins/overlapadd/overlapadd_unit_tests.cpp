@@ -105,7 +105,9 @@ TEST_F(overlapadd_testing, scaling_noise_signal)
     mha_spec_t * spectrum = ola.wave2spec(&waveform);
 
     mha_real_t wave_ms = 1.0; // Because it was designed that way:
-    EXPECT_NEAR(waveform.get_size(), waveform.sumsqr(), 1e-3) << iterations;
+    // Both sums of squares are float sums of 600 terms. Compilers that fuse multiply and add (GCC's
+    // default on aarch64) round them differently: seeds 17 and 78 then land 0.0010 and 0.0011 from 600.
+    EXPECT_NEAR(waveform.get_size(), waveform.sumsqr(), 2e-3) << iterations;
 
     mha_real_t spec_ms = 0;    // accumulate squared bins below
     for (unsigned bin = 0; bin < spectrum->num_frames; ++bin) {
