@@ -380,9 +380,12 @@ done
     fi
 ) | tee config.mk
 
+CONFIG_RET=${PIPESTATUS[0]}
 RET=0
-# When cross-compiling for QNX, optional libraries are disabled explicitly.
-if grep -q PLATFORM=QNX config.mk; then exit 0; fi
+# When cross-compiling for QNX, optional libraries are disabled explicitly,
+# so only the configuration subshell's own result counts (an unsupported
+# --arch or a missing qnxsdp-env.sh fails there).
+if [ "x$TARGET_PLATFORM" = "xQNX" ]; then exit $CONFIG_RET; fi
 for lib in EIGEN JACK LSL OSC
 do if grep -q WITH_$lib=yes config.mk
    then true # Library found, all is well

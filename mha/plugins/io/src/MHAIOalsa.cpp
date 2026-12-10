@@ -77,29 +77,47 @@ protected:
     /** Longest time one fragment may wait for the device before the
      * wait is answered like an xrun. */
     static constexpr long wait_limit_ms = 1000;
+    /** A wait shorter than this returned at once: the device reported
+     * readiness without waiting. */
+    static constexpr long at_once_us = 50;
     /** A transfer moved no frames: wait until the device is ready. The
      * PCM is non-blocking, so this is where the audio thread waits, and
      * the wait is bounded: a device that makes no progress within
      * wait_limit_ms gives false (restart) instead of a hung thread.
-     * idle_ms adds up the waits of one fragment. A wait that returns at
-     * once is followed by a 1 ms pause so a SCHED_FIFO caller cannot
-     * spin when readiness is reported but no frames move. */
-    bool wait_ready(long& idle_ms) {
-        if (idle_ms >= wait_limit_ms)
+     * idle_us adds up the waits of one fragment. A device error from the
+     * wait is counted and paused like one from a transfer. at_once is
+     * set when a wait returned at once; the caller clears it when frames
+     * move. Only a second wait in a row that returns at once with no
+     * frames moved in between is followed by a 1 ms pause, so a
+     * SCHED_FIFO caller cannot spin, while a real short wait (a small
+     * period) is never lengthened. */
+    bool wait_ready(long& idle_us, bool& at_once) {
+        if (idle_us >= wait_limit_ms * 1000)
             return false;
         struct timespec t0, t1;
         clock_gettime(CLOCK_MONOTONIC, &t0);
-        if (snd_pcm_wait(pcm, int(wait_limit_ms - idle_ms)) <= 0)
+        const long left_ms = (wait_limit_ms * 1000 - idle_us + 999) / 1000;
+        const int ready = snd_pcm_wait(pcm, int(left_ms));
+        if (ready < 0) {
+            recoverable(ready); // counts a device error and pauses 10 ms
+            return false;
+        }
+        if (ready == 0)
             return false;
         clock_gettime(CLOCK_MONOTONIC, &t1);
-        long ms = (t1.tv_sec - t0.tv_sec) * 1000 +
-            (t1.tv_nsec - t0.tv_nsec) / 1000000;
-        if (ms < 1) {
-            struct timespec pause = {0, 1000000};
-            nanosleep(&pause, nullptr);
-            ms = 1;
+        long us = (t1.tv_sec - t0.tv_sec) * 1000000 +
+            (t1.tv_nsec - t0.tv_nsec) / 1000;
+        if (us < at_once_us) {
+            if (at_once) {
+                struct timespec pause = {0, 1000000};
+                nanosleep(&pause, nullptr);
+                us += 1000;
+            }
+            at_once = true;
+        } else {
+            at_once = false;
         }
-        idle_ms += ms;
+        idle_us += us > 0 ? us : 1;
         return true;
     }
 };
@@ -188,13 +206,14 @@ bool alsa_t<T>::read(mha_wave_t** s)
     // requested (e.g. QNX io-snd delivers its own period size). Keep
     // reading until the fragment is complete; only -EPIPE is an overrun.
     snd_pcm_uframes_t done = 0;
-    long idle_ms = 0;
+    long idle_us = 0;
+    bool at_once = false;
     while (done < fragsize) {
         cnt = snd_pcm_readi(pcm, buffer + channels * done, fragsize - done);
         if (cnt == -EPIPE)
             return false;
         if (cnt == -EAGAIN or cnt == 0) {
-            if (!wait_ready(idle_ms))
+            if (!wait_ready(idle_us, at_once))
                 return false;
             continue;
         }
@@ -208,6 +227,7 @@ bool alsa_t<T>::read(mha_wave_t** s)
         if (done + cnt < fragsize)
             ++partial_transfers;
         done += cnt;
+        at_once = false;
     }
     for(k=0;k<fragsize;k++)
         for(ch=0;ch<channels;ch++)
@@ -232,13 +252,14 @@ bool alsa_t<T>::write(mha_wave_t* s)
     // A short write is not an underrun: write the rest of the fragment.
     // Only -EPIPE is an underrun.
     snd_pcm_uframes_t done = 0;
-    long idle_ms = 0;
+    long idle_us = 0;
+    bool at_once = false;
     while (done < fragsize) {
         cnt = snd_pcm_writei(pcm, buffer + channels * done, fragsize - done);
         if (cnt == -EPIPE)
             return false;
         if (cnt == -EAGAIN or cnt == 0) {
-            if (!wait_ready(idle_ms))
+            if (!wait_ready(idle_us, at_once))
                 return false;
             continue;
         }
@@ -252,6 +273,7 @@ bool alsa_t<T>::write(mha_wave_t* s)
         if (done + cnt < fragsize)
             ++partial_transfers;
         done += cnt;
+        at_once = false;
     }
     return true;
 }
@@ -489,10 +511,11 @@ void io_alsa_t::process()
                 if (!dev_out->write(s)){
                     out_xruns.data++;
                     devices_running = false;
+                } else {
+                    processed_blocks.data++;
                 }
                 partial_transfers.data =
                     dev_in->partial_transfers + dev_out->partial_transfers;
-                processed_blocks.data++;
             }
         }
         if( stop_event ){
@@ -520,6 +543,7 @@ void io_alsa_t::process()
 
 void io_alsa_t::start()
 {
+    processed_blocks.data = 0; // "since start": not the previous run's blocks
     b_process = true;
     pthread_create(&proc_thread,NULL,&thread_start,this);
     if( priority.data >= 0 ){
@@ -613,8 +637,9 @@ io_alsa_t::io_alsa_t(unsigned int ifragsize,
     out_xruns("dropouts caused by a failed playback write (underrun)"),
     partial_transfers("reads and writes that returned fewer frames than\n"
                       "requested and were completed (not dropouts)"),
-    processed_blocks("blocks processed since start (compare with elapsed\n"
-                     "time times srate / fragsize to find lost audio)"),
+    processed_blocks("blocks processed and written since the last start\n"
+                     "(compare with elapsed time times srate / fragsize\n"
+                     "to find lost audio)"),
     device_errors("restarts caused by a device error (EIO, EBADFD, ESTRPIPE)")
 {
     insert_item("in",&p_in);
