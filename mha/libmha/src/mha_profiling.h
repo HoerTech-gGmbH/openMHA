@@ -22,7 +22,6 @@
 typedef struct {
     struct timeval tv1;
     struct timeval tv2;
-    struct timezone tz;
     float t;
 } mha_tictoc_t;
 

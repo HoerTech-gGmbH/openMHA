@@ -59,6 +59,10 @@ LDFLAGS += -L../../external_libs/$(PLATFORM_CC)/lib
 ifeq "$(PLATFORM)" "linux"
 LDLIBS += -ldl -lpthread -lsndfile
 
+else ifeq "$(PLATFORM)" "QNX"
+# dlopen and pthreads are in libc on QNX; -lsocket comes from config.mk.
+LDLIBS += -lsndfile
+
 else # not linux
 ifeq "$(PLATFORM)" "Darwin" # Mac
 LDLIBS += -lsndfile
@@ -103,7 +107,7 @@ $(MHA_RFFTW_OBJECTS:%.o=$(BUILD_DIR)/%.o): $(RFFTW_LIB) $(BUILD_DIR)/.directory
 	ar x $< $(notdir $@) && mv $(notdir $@) $@
 endif
 
-ifeq "$(PLATFORM)" "linux"
+ifneq "$(filter linux QNX,$(PLATFORM))" ""
 FIND_LIBOPENMHA_RPATH = -Wl,-rpath=./$(BUILD_DIR)
 endif
 # Different rule than normal to build unit-test-runner in this

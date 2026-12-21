@@ -17,7 +17,12 @@
 include ../../../config.mk
 include ../../../magic.mk
 
-PLUGINS = MHAIODummy MHAIOFile MHAIOParser MHAIOPortAudio MHAIOTCP MHAIOAsterisk
+PLUGINS = MHAIODummy MHAIOFile MHAIOParser MHAIOTCP MHAIOAsterisk
+
+# PortAudio is not available on QNX; QNX audio uses io-snd instead.
+ifneq "$(PLATFORM)" "QNX"
+PLUGINS += MHAIOPortAudio
+endif
 
 ifeq "$(WITH_JACK)" "yes"
 PLUGINS += MHAIOJack MHAIOJackdb
@@ -48,6 +53,10 @@ $(BUILD_DIR)/MHAIOPortAudio$(PLUGIN_EXT): LDLIBS += -lportaudio
 
 $(BUILD_DIR)/MHAIOalsa$(PLUGIN_EXT): $(BUILD_DIR)/mha_io_utils.o
 $(BUILD_DIR)/MHAIOalsa$(PLUGIN_EXT): LDLIBS += -lasound
+ifeq "$(PLATFORM)" "QNX"
+# QNX's alsa/asound_qnx.h uses shm_handle_t, which <sys/types.h> only declares under _QNX_SOURCE.
+$(BUILD_DIR)/MHAIOalsa.o: CXXFLAGS += -D_QNX_SOURCE
+endif
 
 $(BUILD_DIR)/MHAIOTCP$(PLUGIN_EXT) $(BUILD_DIR)/MHAIOAsterisk$(PLUGIN_EXT): $(BUILD_DIR)/mha_tcp.o
 ifeq ($(PLATFORM),MinGW)
