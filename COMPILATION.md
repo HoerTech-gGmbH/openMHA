@@ -246,19 +246,13 @@ Please install all dependencies for regular openMHA compilation on Linux first
 (see above). The following additional prerequisites are needed for recreating
 the documents:
 
-- Ubuntu 22.04 or 26.04
+- 26.04
 - doxygen
 - fig2dev
 - graphviz
 - texlive
 - texlive-latex-extra
 - texlive-font-utils
-
-Only on Ubuntu 26.04: 
-
-`cp mha/doc/openMHAdoxygen-26.04.sty mha/doc/openMHAdoxygen.sty`
-
-On both, Ubuntu 22.04 and 26.04:
 
 `./configure && make doc`
 
