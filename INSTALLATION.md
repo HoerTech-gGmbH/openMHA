@@ -31,6 +31,8 @@ and need write access to store output.
 
 ## II. Mac installation with Homebrew
 
+Intel Macs are no longer supported, because Homebrew needs ARM64 architecture on macOS for our dependencies.
+
 Install and update Homebrew. Instructions can be found at https://brew.sh.
 
 Install openMHA and its dependency liblsl with the following commands:
@@ -46,18 +48,8 @@ permissions like network access during the installation process.
 Homebrew installs openMHA example setups and some tools. We recommend to
 copy the examples folder to a writable location inside your user directory.
 
-The default installation locations depend on the processor type of your Mac:
-
-On Macs with Intel CPU, you can find the examples folder in
-`/usr/local/share/openmha/examples/` and the reference algorithms can be found
-in `/usr/local/share/openmha/reference_algorithms`. m-files for interacting
-with the openMHA from Matlab or Octave are installed in
-`/usr/local/lib/openmha/mfiles/`, and documentation can be found in
-`/usr/local/share/doc/openmha/`.
-
-On Macs with ARM processor ("Apple Silicon"), you can find the examples
-folder in `/opt/homebrew/share/openmha/examples/` and the reference algorithms
-can be found in `/opt/homebrew/share/openmha/reference_algorithms`. m-files
+You can find the examples folder in `/opt/homebrew/share/openmha/examples/`
+and the reference algorithms in `/opt/homebrew/share/openmha/reference_algorithms`. m-files
 for interacting with the openMHA from Matlab or Octave are installed in
 `/opt/homebrew/lib/openmha/mfiles/`, and documentation can be found in
 `/opt/homebrew/share/doc/openmha/`.

@@ -107,16 +107,7 @@ jobs:
             shell: bash
             prefix: /opt/homebrew/Cellar/openmha/4.99.0
 
-          # 8) macOS Intel (latest available Intel image)
-          - name: macos-x64
-            runs_on: macos-26-intel
-            # Only one of the following containers can be non-empty
-            job_container: ""  # Job-level docker container
-            step_container: "" # Step-level docker container
-            shell: bash
-            prefix: /usr/local/Cellar/openmha/4.99.0
-
-          # 9) Ubuntu 22.04
+          # 8) Ubuntu 22.04
           - name: ubuntu-22.04-x64
             runs_on: ubuntu-22.04
             # Only one of the following containers can be non-empty
@@ -126,7 +117,7 @@ jobs:
             debarch: amd64
             prefix: /usr
 
-          # 10) Ubuntu 22.04 ARM64
+          # 9) Ubuntu 22.04 ARM64
           - name: ubuntu-22.04-arm64
             runs_on: ubuntu-22.04-arm
             # Only one of the following containers can be non-empty
@@ -710,21 +701,14 @@ jobs:
             job_container: ""  # Job-level docker container
             step_container: "" # Step-level docker container
 
-          # 8) macOS Intel (latest available Intel image)
-          - name: macos-x64
-            runs_on: macos-26-intel
-            # Only one of the following containers can be non-empty
-            job_container: ""  # Job-level docker container
-            step_container: "" # Step-level docker container
-
-          # 9) Ubuntu 22.04
+          # 8) Ubuntu 22.04
           - name: ubuntu-22.04-x64
             runs_on: ubuntu-22.04
             # Only one of the following containers can be non-empty
             job_container: ""  # Job-level docker container
             step_container: "" # Step-level docker container
 
-          # 10) Ubuntu 22.04 ARM64
+          # 9) Ubuntu 22.04 ARM64
           - name: ubuntu-22.04-arm64
             runs_on: ubuntu-22.04-arm
             # Only one of the following containers can be non-empty

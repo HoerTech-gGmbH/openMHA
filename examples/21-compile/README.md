@@ -24,9 +24,9 @@ example21.cpp, and a Makefile which can be used to compile the plugin.
    ```
    sudo cp example21.so /usr/lib
    ```
-   __macOS__
+   __macOS (Apple Silicon)__
    ```
-   sudo cp example21.dylib /usr/local/lib
+   cp example21.dylib /opt/homebrew/lib/
    ```
 
 ### Compiling an example plugin on the PHL (Portable Hearing Laboratory)

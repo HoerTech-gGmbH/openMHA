@@ -252,7 +252,7 @@ in section \ref{sec:ac_variables} of this manual.
   \begin{itemize}
   \item \textcolor{orange}{\textbf{Linux:}} Ubuntu 22.04 or later
   \item \textcolor{orange}{\textbf{Windows:}} Windows 11
-  \item \textcolor{orange}{\textbf{macOS:}} macOS with Homebrew installed
+  \item \textcolor{orange}{\textbf{macOS:}} Apple Silicon (ARM64) with Homebrew installed
   \end{itemize}
 
 \item \large{{openMHA}}   \\
@@ -410,8 +410,7 @@ We will start by applying a gain factor to an audio file named {{\ttfamily \text
 \begin{itemize}\label{list:examples-location}
 \item \textcolor{orange}{\textbf{Linux}}: \textit{/usr/share/openmha/examples/00-gain} 
 \item \textcolor{orange}{\textbf{Windows}}: \textit{C:\textbackslash Program Files\textbackslash openMHA\textbackslash examples\textbackslash 00-gain}
-\item \textcolor{orange}{\textbf{macOS with Intel processor}}: \textit{/usr/local/share/openmha/examples/00-gain} 
-\item \textcolor{orange}{\textbf{macOS with ARM processor}}: \textit{/opt/homebrew/share/openmha/examples/00-gain}
+\item \textcolor{orange}{\textbf{macOS}}: \textit{/opt/homebrew/share/openmha/examples/00-gain}
 \end{itemize}
 
 A shortened version of the gain.cfg file is shown below.
@@ -595,9 +594,7 @@ To do this, start openMHA in the same directory as before:
   $\rightarrow$ setenv(\textquotesingle
   LD\_LIBRARY\_PATH\textquotesingle,\textquotesingle\textquotesingle)} \\
   into the \textbf{Command Window} \\
-  \textcolor{orange}{\textbf{MacOS with Intel processor:}} Type: \\{\ttfamily $\rightarrow$ setenv(\textquotesingle PATH\textquotesingle, [getenv(\textquotesingle PATH\textquotesingle) \textquotesingle :/usr/local/bin\textquotesingle]);} \\
-  into the \textbf{Command Window} \\  
-  \textcolor{orange}{\textbf{MacOS with ARM processor:}} Type: \\{\ttfamily $\rightarrow$ setenv(\textquotesingle PATH\textquotesingle, [getenv(\textquotesingle PATH\textquotesingle) \textquotesingle :/opt/homebrew/bin\textquotesingle]);} \\
+  \textcolor{orange}{\textbf{macOS:}} Type: \\{\ttfamily $\rightarrow$ setenv(\textquotesingle PATH\textquotesingle, [getenv(\textquotesingle PATH\textquotesingle) \textquotesingle :/opt/homebrew/bin\textquotesingle]);} \\
   into the \textbf{Command Window} \\  
 \item Use the Matlab/Octave \textbf{"Current Folder"} control to navigate to:
 
@@ -606,9 +603,7 @@ To do this, start openMHA in the same directory as before:
   \textit{/usr/share/openmha/examples/05-frequency-shifting}
 \item \textcolor{orange}{\textbf{Windows}}: \\
   \textit{C:\textbackslash Program Files\textbackslash openMHA\textbackslash examples\textbackslash 05-frequency-shifting}
-\item \textcolor{orange}{\textbf{macOS with Intel processor}}: \\
-  \textit{/usr/local/share/openmha/examples/05-frequency-shifting}
-\item \textcolor{orange}{\textbf{macOS with ARM processor}}: \\
+\item \textcolor{orange}{\textbf{macOS}}: \\
   \textit{/opt/homebrew/share/openmha/examples/05-frequency-shifting}
 \end{itemize}
 
@@ -619,9 +614,7 @@ To do this, start openMHA in the same directory as before:
   {\ttfamily addpath(\textquotesingle{}/usr/lib/openmha/mfiles\textquotesingle{})}
 \item \textcolor{orange}{\textbf{Windows}}: \\ $\rightarrow$
   {\ttfamily addpath(\textquotesingle{}C:\textbackslash Program Files\textbackslash openMHA\textbackslash mfiles\textquotesingle{})}
-\item \textcolor{orange}{\textbf{macOS with Intel processor}}: \\ $\rightarrow$
-  {\ttfamily addpath(\textquotesingle{}/usr/local/lib/openmha/mfiles/\textquotesingle{})}
-\item \textcolor{orange}{\textbf{macOS with ARM processor}}: \\ $\rightarrow$
+\item \textcolor{orange}{\textbf{macOS}}: \\ $\rightarrow$
   {\ttfamily addpath(\textquotesingle{}/opt/homebrew/lib/openmha/mfiles/\textquotesingle{})}
 \end{itemize}
 
@@ -667,17 +660,14 @@ To do this, start openMHA in the same directory as before:
   $\rightarrow$ setenv(\textquotesingle
   LD\_LIBRARY\_PATH\textquotesingle,\textquotesingle\textquotesingle)} \\
   into the \textbf{Command Window} \\
-\textcolor{orange}{\textbf{MacOS with Intel processor:}} Type: \\{\ttfamily $\rightarrow$ setenv(\textquotesingle PATH\textquotesingle, [getenv(\textquotesingle PATH\textquotesingle) \textquotesingle :/usr/local/bin\textquotesingle]);} \\
-into the \textbf{Command Window} \\  
-\textcolor{orange}{\textbf{MacOS with ARM processor:}} Type: \\{\ttfamily $\rightarrow$ setenv(\textquotesingle PATH\textquotesingle, [getenv(\textquotesingle PATH\textquotesingle) \textquotesingle :/opt/homebrew/bin\textquotesingle]);} \\
+\textcolor{orange}{\textbf{macOS:}} Type: \\{\ttfamily $\rightarrow$ setenv(\textquotesingle PATH\textquotesingle, [getenv(\textquotesingle PATH\textquotesingle) \textquotesingle :/opt/homebrew/bin\textquotesingle]);} \\
 into the \textbf{Command Window} \\  
 \item Use the Matlab/Octave \textbf{"Current Folder"} Section to navigate to:
 
 \begin{itemize}
 \item \textcolor{orange}{\textbf{Linux}}: \textit{/usr/share/openmha/examples/01-dynamic-compression} 
 \item \textcolor{orange}{\textbf{Windows}}: \textit{C:\textbackslash Program Files\textbackslash openMHA\textbackslash examples\textbackslash 01-dynamic-compression}
-\item \textcolor{orange}{\textbf{macOS with Intel processor}}: \textit{/usr/local/share/openmha/examples/01-dynamic-compression} 
-\item \textcolor{orange}{\textbf{macOS with ARM processor}}: \textit{/opt/homebrew/share/openmha/examples/01-dynamic-compression} 
+\item \textcolor{orange}{\textbf{macOS}}: \textit{/opt/homebrew/share/openmha/examples/01-dynamic-compression}
 \end{itemize}
 
 \item In order to use the Matlab functions of openMHA type the following using the \textbf{Command Window:} 
@@ -685,8 +675,7 @@ into the \textbf{Command Window} \\
 \begin{itemize}
 \item \textcolor{orange}{\textbf{Linux}}: {\ttfamily addpath(\textquotesingle{}/usr/lib/openmha/mfiles\textquotesingle{})}
 \item \textcolor{orange}{\textbf{Windows}}: {\ttfamily addpath(\textquotesingle{}C:\textbackslash Program Files\textbackslash openMHA\textbackslash mfiles\textquotesingle{})}
-\item \textcolor{orange}{\textbf{macOS with Intel processor}}: {\ttfamily addpath(\textquotesingle{}/usr/local/lib/openmha/mfiles/\textquotesingle{})}
-\item \textcolor{orange}{\textbf{macOS with ARM processor}}: {\ttfamily addpath(\textquotesingle{}/opt/homebrew/lib/openmha/mfiles/\textquotesingle{})}
+\item \textcolor{orange}{\textbf{macOS}}: {\ttfamily addpath(\textquotesingle{}/opt/homebrew/lib/openmha/mfiles/\textquotesingle{})}
 \end{itemize}
 
 
@@ -772,8 +761,7 @@ The coherence between two live microphone signals is investigated. A JACK server
 \begin{itemize}
 \item \textcolor{orange}{\textbf{Linux}}: \textit{/usr/share/openmha/examples/15-ac-variables} 
 \item \textcolor{orange}{\textbf{Windows}}: \textit{C:\textbackslash Program Files\textbackslash openMHA\textbackslash examples\textbackslash 15-ac-variables}
-\item \textcolor{orange}{\textbf{macOS with Intel processor}}: \textit{/usr/local/share/openmha/examples/15-ac-variables} 
-\item \textcolor{orange}{\textbf{macOS with ARM processor}}: \textit{/opt/homebrew/share/openmha/examples/15-ac-variables}
+\item \textcolor{orange}{\textbf{macOS}}: \textit{/opt/homebrew/share/openmha/examples/15-ac-variables}
 \end{itemize}
 
 \item Open the Matlab script \textbf{\textit{acmatlab.m}} \\

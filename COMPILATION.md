@@ -71,6 +71,9 @@ were compiled from different git commits.
 
 ## II. Compiling from source on macOS
 
+These instructions apply to Apple Silicon (ARM64). Intel Macs are no longer
+supported because Homebrew needs ARM64 architecture on macOS for our dependencies.
+
 ### macOS prerequisites
 - Homebrew with the following packages:
   - `brew install jack`

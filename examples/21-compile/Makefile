@@ -1,6 +1,6 @@
 # This file is part of the HörTech Open Master Hearing Aid (openMHA)
 # Copyright © 2020 HörTech gGmbH
-# Copyright © 2024 Hörzentrum Oldenburg gGmbH
+# Copyright © 2024 2026 Hörzentrum Oldenburg gGmbH
 #
 # openMHA is free software: you can redistribute it and/or modify
 # it under the terms of the GNU Affero General Public License as published by
@@ -16,8 +16,7 @@
 
 # This Makefile illustrates how to compile and link a plugin against openMHA
 # on an Ubuntu system with the libopenmha-dev package installed
-# as well as under macOS systems on Intel and ARM Mac computers with openMHA
-# installed via homebrew
+# as well as on Apple Silicon Macs with openMHA installed via Homebrew.
 # For more information on how to
 # set up a build environment for openMHA see COMPILATION.md and your compiler
 # and/or OS vendor's documentation. For more information on Makefiles, see
@@ -26,7 +25,7 @@
 
 # Ubuntu
 -include /usr/share/openmha/config.mk
-# Intel Macs 
+# Legacy fallback for unsupported Intel Macs
 -include /usr/local/share/openmha/config.mk
 # ARM Macs 
 -include /opt/homebrew/share/openmha/config.mk
