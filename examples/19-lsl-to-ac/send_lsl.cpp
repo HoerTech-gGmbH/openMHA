@@ -1,6 +1,7 @@
 #include "lsl_cpp.h"
 #include <thread>         // std::this_thread::sleep_for
 #include <chrono>         // std::chrono::seconds
+#include <cstdlib>        // rand()
 
 /**
  * This is a minimal lsl example that demonstrates how a multi-channel
