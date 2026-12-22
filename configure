@@ -16,10 +16,6 @@
 # You should have received a copy of the GNU Affero General Public License,
 # version 3 along with openMHA.  If not, see <http://www.gnu.org/licenses/>.
 
-if [ "x$CXXSTANDARD" = "x" ]; then
-    CXXSTANDARD=c++17
-fi
-
 chkhdr(){
     echo "#include <$1>" | cc -E -x c++ - -std=$CXXSTANDARD $MACINCLUDES -o /dev/null 2>/dev/null 1>/dev/null && true || false;
 }
@@ -191,6 +187,15 @@ done
             
             MACCXXFLAGS+="-Wno-error=unused-command-line-argument -Wimplicit-fallthrough"
     esac
+
+    if [ -z "$CXXSTANDARD" ]; then
+        if [ "$PLATFORM" = "Darwin" ]; then
+            CXXSTANDARD=c++20
+        else
+            CXXSTANDARD=c++17
+        fi
+    fi
+
     # Directories relative to $PREFIX where to install different components.
     # The actual installation paths are then $(DESTDIR)$(PREFIX)/$(INSTDIR_LIB) etc.
     echo INSTDIR_BIN=/bin # for executables
